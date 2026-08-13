@@ -1,0 +1,14 @@
+[Unit]
+Description=Voice AI Patient Registration System (FastAPI)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/voice-ai-agent
+ExecStart=/home/ubuntu/voice-ai-agent/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+Restart=always
+RestartSec=5
+EnvironmentFile=/home/ubuntu/voice-ai-agent/.env
+
+[Install]
+WantedBy=multi-user.target

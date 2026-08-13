@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex Healthcare - Patient Registration Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --accent-blue: #38bdf8;
+            --accent-green: #34d399;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-green));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .badge {
+            background-color: rgba(56, 189, 248, 0.1);
+            color: var(--accent-blue);
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        input {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            flex: 1;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        button {
+            background: linear-gradient(135deg, #0284c7, #0d9488);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .table-container {
+            background-color: var(--panel-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background-color: rgba(15, 23, 42, 0.5);
+            padding: 1rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.95rem;
+        }
+
+        tr:hover {
+            background-color: rgba(255, 255, 255, 0.02);
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .tag-male { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .tag-female { background: rgba(244, 114, 182, 0.15); color: #f472b6; }
+        .tag-other { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>Voice AI Patient Registration Dashboard</h1>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">Live Patient Records from SQLite Database</p>
+        </div>
+        <div class="badge" id="patient-count">0 Patients Registered</div>
+    </div>
+
+    <div class="search-bar">
+        <input type="text" id="search-name" placeholder="Search by Last Name...">
+        <input type="text" id="search-phone" placeholder="Search by Phone Number...">
+        <button onclick="fetchPatients()">Search</button>
+        <button onclick="resetFilters()" style="background: var(--panel-bg); border: 1px solid var(--border-color);">Reset</button>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Patient ID</th>
+                    <th>Name</th>
+                    <th>DOB</th>
+                    <th>Sex</th>
+                    <th>Phone</th>
+                    <th>Address</th>
+                    <th>State/ZIP</th>
+                    <th>Created At</th>
+                </tr>
+            </thead>
+            <tbody id="patient-rows">
+                <tr>
+                    <td colspan="8" class="empty-state">Loading patient records...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        async function fetchPatients() {
+            const lastName = document.getElementById('search-name').value.trim();
+            const phone = document.getElementById('search-phone').value.trim();
+            
+            let url = '/patients?';
+            if (lastName) url += `last_name=${encodeURIComponent(lastName)}&`;
+            if (phone) url += `phone_number=${encodeURIComponent(phone)}&`;
+
+            try {
+                const response = await fetch(url);
+                const result = await response.json();
+                
+                if (result.data) {
+                    renderPatients(result.data);
+                } else {
+                    document.getElementById('patient-rows').innerHTML = `<tr><td colspan="8" class="empty-state">Error loading patients</td></tr>`;
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('patient-rows').innerHTML = `<tr><td colspan="8" class="empty-state">Failed to connect to API server</td></tr>`;
+            }
+        }
+
+        function renderPatients(patients) {
+            const tbody = document.getElementById('patient-rows');
+            document.getElementById('patient-count').textContent = `${patients.length} Patient(s) Registered`;
+
+            if (patients.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No patient records found in database</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = patients.map(p => `
+                <tr>
+                    <td style="font-family: monospace; font-size: 0.85rem; color: var(--accent-blue);">${p.patient_id.substring(0, 8)}...</td>
+                    <td style="font-weight: 600;">${p.first_name} ${p.last_name}</td>
+                    <td>${p.date_of_birth}</td>
+                    <td><span class="tag tag-${p.sex.toLowerCase()}">${p.sex}</span></td>
+                    <td>${p.phone_number}</td>
+                    <td>${p.address_line_1}${p.address_line_2 ? ', ' + p.address_line_2 : ''}, ${p.city}</td>
+                    <td>${p.state} ${p.zip_code}</td>
+                    <td style="font-size: 0.85rem; color: var(--text-muted);">${new Date(p.created_at).toLocaleString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        function resetFilters() {
+            document.getElementById('search-name').value = '';
+            document.getElementById('search-phone').value = '';
+            fetchPatients();
+        }
+
+        // Initial load
+        fetchPatients();
+    </script>
+</body>
+</html>
