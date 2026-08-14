@@ -6,6 +6,16 @@ This solution enables patients to register conversationally over a dialable U.S.
 
 ---
 
+## Live Demo & Submission Information
+
+- **Repository URL**: `https://github.com/Misbah-Ibrahim/Voice-ai-patient-registration`
+- **Dialable U.S. Phone Number**: `+1 (913) 229 9297`
+- **Live API Base URL**: `https://voiceaipatient.duckdns.org`
+- **Live Web Dashboard UI**: `https://voiceaipatient.duckdns.org/dashboard`
+- **Interactive API Documentation (Swagger)**: `https://voiceaipatient.duckdns.org/docs`
+
+---
+
 ## Technical Stack
 
 - **Backend Framework**: Python 3.12 + FastAPI
