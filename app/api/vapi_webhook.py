@@ -1,3 +1,4 @@
+import hmac
 import json
 from typing import Any, Dict
 
@@ -35,49 +36,41 @@ router = APIRouter(
 
 def verify_vapi_auth(request: Request):
     """
-    Validate Vapi Webhook Secret Token if configured
-    in environment settings.
+    Validate Vapi Webhook Secret Token if configured in environment settings.
+    Normalizes headers, strips 'Bearer ' prefix, whitespace, and quotes.
+    Allows requests through if no secret is configured in .env (Development mode).
     """
+    expected_secret = (settings.VAPI_SECRET_TOKEN or "").strip().strip("\"'")
 
-    if settings.VAPI_SECRET_TOKEN and settings.VAPI_SECRET_TOKEN.strip():
+    # If no secret is configured in .env, allow in development
+    if not expected_secret:
+        return True
 
-        secret_header = (
-            request.headers.get("x-vapi-secret")
-            or request.headers.get("authorization")
+    secret_header = (
+        request.headers.get("x-vapi-secret")
+        or request.headers.get("authorization")
+        or ""
+    )
+
+    if not secret_header:
+        logger.warning("Vapi webhook call rejected: Missing authentication header.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized: Missing Vapi webhook secret authentication token."
         )
 
-        if not secret_header:
-            logger.warning(
-                "Vapi webhook call rejected: "
-                "Missing authentication header."
-            )
+    incoming_token = secret_header.strip()
+    if incoming_token.lower().startswith("bearer "):
+        incoming_token = incoming_token[7:]
+    incoming_token = incoming_token.strip().strip("\"'")
 
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=(
-                    "Unauthorized: Missing Vapi webhook "
-                    "secret authentication token."
-                ),
-            )
-
-        clean_header = secret_header.replace(
-            "Bearer ", ""
-        ).strip()
-
-        if clean_header != settings.VAPI_SECRET_TOKEN.strip():
-
-            logger.warning(
-                "Vapi webhook call rejected: "
-                "Invalid secret token."
-            )
-
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=(
-                    "Unauthorized: Invalid Vapi webhook "
-                    "secret token."
-                ),
-            )
+    if not hmac.compare_digest(incoming_token, expected_secret):
+        logger.warning("Vapi webhook call rejected: Invalid secret token.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized: Invalid Vapi webhook secret token."
+        )
+    return True
 
 
 # ============================================================

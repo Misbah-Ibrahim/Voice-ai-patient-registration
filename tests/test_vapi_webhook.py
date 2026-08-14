@@ -304,10 +304,26 @@ def test_vapi_webhook_authentication_security(client):
         res2 = client.post("/webhook/vapi", json=payload, headers={"x-vapi-secret": "wrong_token"})
         assert res2.status_code == 401
 
-        # 3. Request with valid token -> 200 OK
+        # 3. Request with valid x-vapi-secret token -> 200 OK
         res3 = client.post("/webhook/vapi", json=payload, headers={"x-vapi-secret": "super_secret_vapi_key_123"})
         assert res3.status_code == 200
-        assert res3.json()["data"]["found"] is True
+        assert res3.json()["results"][0]["result"]["found"] is True
+
+        # 4. Request with Bearer prefix & surrounding quotes in Authorization header -> 200 OK
+        res4 = client.post("/webhook/vapi", json=payload, headers={"Authorization": 'Bearer "super_secret_vapi_key_123"'})
+        assert res4.status_code == 200
+        assert res4.json()["results"][0]["result"]["found"] is True
+
+        # 5. Request with X-Vapi-Secret & surrounding whitespace/quotes -> 200 OK
+        res5 = client.post("/webhook/vapi", json=payload, headers={"X-Vapi-Secret": "  'super_secret_vapi_key_123'  "})
+        assert res5.status_code == 200
+        assert res5.json()["results"][0]["result"]["found"] is True
 
     finally:
         settings.VAPI_SECRET_TOKEN = original_secret
+
+    # 6. Verify Development Fallback (when VAPI_SECRET_TOKEN is unset/empty)
+    settings.VAPI_SECRET_TOKEN = ""
+    res_dev = client.post("/webhook/vapi", json={"function": {"name": "check_existing_patient", "arguments": {"phone_number": "2125557766"}}})
+    assert res_dev.status_code == 200
+    assert res_dev.json()["results"][0]["result"]["found"] is True

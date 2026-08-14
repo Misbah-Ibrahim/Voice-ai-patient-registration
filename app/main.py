@@ -27,7 +27,12 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
-    lifespan=lifespan
+    lifespan=lifespan,
+    servers=[
+        {"url": "/", "description": "Default Relative Server (Production / HTTPS)"},
+        {"url": "https://voiceaipatient.duckdns.org", "description": "Production HTTPS Server"},
+        {"url": "http://localhost:8000", "description": "Local Development Server"}
+    ]
 )
 
 # Enable CORS for web dashboard access
